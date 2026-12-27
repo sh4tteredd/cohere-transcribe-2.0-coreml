@@ -12,7 +12,7 @@ Provides clean, script-friendly **Bash** and **Python** wrappers with zero Pytho
 ## Quick Start
 
 ```bash
-git clone <your-repo-url> cohere-transcribe-2.0-coreml
+git clone https://github.com/sh4tteredd/cohere-transcribe-2.0-coreml cohere-transcribe-2.0-coreml
 cd cohere-transcribe-2.0-coreml
 ./scripts/setup.sh
 ```
@@ -102,18 +102,6 @@ for w in res.words or []:
 - The very first run after setup compiles the Core ML graphs for ANE (cold start ~30 s); subsequent runs reuse macOS's compiled bundle cache.
 - Keep `encoder-units` on `ane` on 8–16 GB Macs: routing the INT8 encoder to the GPU can expand weights in memory.
 
-## Structure
-
-```text
-.
-├── bin/cohere-transcribe     # Portable bash wrapper
-├── cohere_transcribe.py      # Stdlib-only Python module & CLI
-├── scripts/
-│   ├── setup.sh              # Clone FluidAudio, build Release CLI, download model
-│   └── download_model.py     # Compiled Core ML downloader from Hugging Face
-├── Makefile
-└── README.md
-```
 
 ## Credits
 
