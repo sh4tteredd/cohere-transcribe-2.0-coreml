@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Resolve repo root relative to this script (handles symlinks)
+SOURCE="${BASH_SOURCE[0]}"
+while [[ -L "$SOURCE" ]]; do
+  DIR="$(cd -P -- "$(dirname -- "$SOURCE")" && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ "$SOURCE" != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+BIN_DIR="$(cd -P -- "$(dirname -- "$SOURCE")" && pwd)"
+REPO_ROOT="$(cd -P -- "$BIN_DIR/.." && pwd)"
+
+BIN="${COHERE_FLUIDAUDIO_BIN:-$BIN_DIR/fluidaudiocli}"
+MODEL_VARIANT="${COHERE_MODEL_VARIANT:-q8}"
+MODEL_DIR="${COHERE_MODEL_DIR:-$REPO_ROOT/models/cohere-transcribe-2.0-nano-coreml/$MODEL_VARIANT}"
+LANGUAGE="${COHERE_LANGUAGE:-auto}"
+TRANSCRIPT_MODE="${COHERE_TRANSCRIPT_MODE:-clean}"
+ENCODER_UNITS="${COHERE_ENCODER_UNITS:-ane}"
+DECODER_UNITS="${COHERE_DECODER_UNITS:-ane}"
+
+usage() {
+  cat <<'EOF'
+Usage: cohere-transcribe <audio_file> [options]
+
+Wraps FluidAudio's fluidaudiocli with ANE-optimal defaults for
+Cohere Transcribe 2.0 Nano (q8 INT8 encoder + v5-int8 decoder).
+
+Options (defaults can also be set via env vars):
+  -l, --language <code>       Language code or 'auto' (default: auto, env: COHERE_LANGUAGE)
+  -m, --mode <clean|verbatim> Transcript mode (default: clean, env: COHERE_TRANSCRIPT_MODE)
+  --model-dir <path>          Core ML model directory (env: COHERE_MODEL_DIR)
+  --encoder-units <unit>      ane | all | cpu-gpu | cpu-only (default: ane, env: COHERE_ENCODER_UNITS)
+  --decoder-units <unit>      ane | all | cpu-gpu | cpu-only (default: ane, env: COHERE_DECODER_UNITS)
+  -t, --timestamps            Include word-level timestamps ([start - end] word)
+  --no-word-timestamps        Skip loading the alignment heads (faster load/lower RAM)
+  -h, --help                  Show this help
+
+Any additional flags are passed straight through to `fluidaudiocli cohere-transcribe`
+(e.g. --chunking pause:24, --skip-silent, --concurrency 2, --repeat 2, --decoder-variant v4).
+EOF
+}
+
+if [[ $# -lt 1 ]] || [[ "${1:-}" == "-h" ]] || [[ "${1:-}" == "--help" ]]; then
+  usage
+  exit $([[ $# -lt 1 ]] && echo 1 || echo 0)
+fi
+
+AUDIO_FILE="$1"
+shift
+
+EXTRA_ARGS=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -l|--language)
+      LANGUAGE="$2"
+      shift 2
+      ;;
+    -m|--mode|--transcript-mode)
+      TRANSCRIPT_MODE="$2"
+      shift 2
+      ;;
+    --model-dir)
+      MODEL_DIR="$2"
+      shift 2
+      ;;
+    --encoder-units|--encoder-compute-units)
+      ENCODER_UNITS="$2"
+      shift 2
+      ;;
+    --decoder-units|--decoder-compute-units)
+      DECODER_UNITS="$2"
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      EXTRA_ARGS+=("$1")
+      shift
+      ;;
+  esac
+done
+
+if [[ ! -x "$BIN" ]]; then
+  echo "Error: fluidaudiocli binary not found at $BIN" >&2
+  echo "Run ./scripts/setup.sh first." >&2
+  exit 1
+fi
+
+if [[ ! -d "$MODEL_DIR" ]]; then
+  echo "Error: Core ML model directory not found at $MODEL_DIR" >&2
+  echo "Run ./scripts/setup.sh first." >&2
+  exit 1
+fi
+
+if [[ ! -f "$AUDIO_FILE" ]]; then
+  echo "Error: audio file not found: $AUDIO_FILE" >&2
+  exit 1
+fi
+
+exec "$BIN" cohere-transcribe "$AUDIO_FILE" \
+  --model 2.0-nano \
+  --model-dir "$MODEL_DIR" \
+  --language "$LANGUAGE" \
+  --transcript-mode "$TRANSCRIPT_MODE" \
+  --encoder-compute-units "$ENCODER_UNITS" \
+  --decoder-compute-units "$DECODER_UNITS" \
+  "${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}"

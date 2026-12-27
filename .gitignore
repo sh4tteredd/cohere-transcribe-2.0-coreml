@@ -1,0 +1,24 @@
+# Dependencies & build artifacts (created by scripts/setup.sh)
+vendor/
+models/
+bin/fluidaudiocli
+
+# Audio & transcripts
+downloads/
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.aiff
+*.webm
+*.txt
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+
+# macOS
+.DS_Store
